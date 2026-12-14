@@ -1,5 +1,7 @@
 import Foundation
+#if !targetEnvironment(simulator)
 import llama
+#endif
 
 struct LlamaChatMessage: Sendable {
     let role: String
@@ -30,6 +32,7 @@ enum LlamaError: Error, Equatable {
     case cancelled
 }
 
+#if !targetEnvironment(simulator)
 nonisolated final class LlamaContext: @unchecked Sendable {
     private var model: OpaquePointer
     private var context: OpaquePointer
@@ -330,3 +333,4 @@ nonisolated final class LlamaContext: @unchecked Sendable {
         nCur += 1
     }
 }
+#endif

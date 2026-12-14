@@ -1,5 +1,7 @@
 import Foundation
 
+#if !targetEnvironment(simulator)
+
 private nonisolated final class GenerationTaskBox: @unchecked Sendable {
     var task: Task<Void, Never>?
 }
@@ -98,3 +100,89 @@ actor LlamaEngine {
         generationTaskBox.task = nil
     }
 }
+
+#else
+
+actor LlamaEngine {
+    static let shared = LlamaEngine()
+
+    private var loadedModelID: String?
+
+    private init() {}
+
+    func load(modelURL: URL, modelID: String) async throws {
+        loadedModelID = modelID
+    }
+
+    func unload() async {
+        loadedModelID = nil
+    }
+
+    nonisolated func shutdown() {}
+
+    func generate(
+        messages: [LlamaChatMessage],
+        maxTokens: Int = 512
+    ) -> AsyncThrowingStream<LlamaGenerationEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task.detached {
+                let reply = Self.mockReply(for: messages)
+                let started = Date()
+                for piece in Self.chunks(of: reply, size: 6) {
+                    if Task.isCancelled { break }
+                    try? await Task.sleep(for: .milliseconds(30))
+                    continuation.yield(.token(piece))
+                }
+                let elapsed = max(Date().timeIntervalSince(started), 0.001)
+                continuation.yield(.finished(LlamaGenerationStats(
+                    tokensPerSecond: Double(reply.count) / elapsed,
+                    timeToFirstToken: 0.05
+                )))
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    func cancel() {}
+
+    private static func chunks(of text: String, size: Int) -> [String] {
+        var result: [String] = []
+        var current = ""
+        for character in text {
+            current.append(character)
+            if current.count >= size {
+                result.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty {
+            result.append(current)
+        }
+        return result
+    }
+
+    private static func mockReply(for messages: [LlamaChatMessage]) -> String {
+        let prompt = messages.last(where: { $0.role == "user" })?.content ?? ""
+        if prompt.contains("違い") {
+            return "どちらもこの端末の中だけで見ています。1枚目は緑がかり、2枚目は青みが強いです。明るさと色味の差が目立ち、被写体の位置はほぼ同じです。"
+        }
+        if prompt.contains("メール") {
+            return "件名：本日の御礼\n\n本日はお時間をいただきありがとうございました。次回までに要点をまとめ、こちらからご連絡します。"
+        }
+        if prompt.contains("コード") {
+            return "この処理は、入力を順に受け取って結果を組み立てています。待ち時間がある箇所は async にして、画面の更新は処理が終わってからに分けると読みやすくなります。"
+        }
+        if prompt.contains("持ち物") || prompt.contains("旅") {
+            return "着替え、充電器、常備薬、身分証、折りたたみ傘。移動が多い日は両手の空くリュックが向いています。"
+        }
+        if prompt.contains("写真") {
+            return "写真は端末の外に出していません。写っているものの色と形から、内容をこの端末の中だけで説明できます。知りたい点を一言足すと、さらに絞れます。"
+        }
+        return "了解しました。これは iOS Simulator 用のモック応答です。実機では llama.cpp がオンデバイスで推論します。\n\(prompt)"
+    }
+}
+
+#endif
