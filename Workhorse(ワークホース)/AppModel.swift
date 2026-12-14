@@ -1,4 +1,12 @@
+import Foundation
 import SwiftUI
+
+enum EngineState: Equatable {
+    case idle
+    case loading
+    case ready
+    case failed
+}
 
 enum ModelFilter: String, CaseIterable, Identifiable {
     case all = "すべて"
@@ -21,6 +29,9 @@ struct LocalModel: Identifiable, Equatable {
     let vendor: String
     let sizeGB: Double
     let supportsImage: Bool
+    let fileName: String?
+    let downloadURL: URL?
+    let isCustom: Bool
     var state: InstallState
 
     var lightweight: Bool { sizeGB <= 2.0 }
@@ -112,6 +123,9 @@ final class AppModel {
     var attachmentSource: AttachmentSource = .photos
     var selectedPhotoIDs: [Int] = []
     var totalCapacityGB = 50.1
+    var engineState: EngineState = .idle
+    var engineReadyModelID: String?
+    var engineError: String?
 
     let photos: [LibraryPhoto] = [
         LibraryPhoto(id: 0, color: Theme.mint),
@@ -125,16 +139,11 @@ final class AppModel {
     ]
 
     static let demoPrompt = "この2枚の違いを教えて"
-    private var downloadTask: Task<Void, Never>?
+    private var downloadTasks: [String: URLSessionDownloadTask] = [:]
+    private var downloadObservations: [String: NSKeyValueObservation] = [:]
 
     init() {
-        models = [
-            LocalModel(id: "gemma", name: "Gemma 3n E4B", vendor: "Google", sizeGB: 4.4, supportsImage: true, state: .active),
-            LocalModel(id: "qwen", name: "Qwen3 4B", vendor: "Alibaba", sizeGB: 2.5, supportsImage: false, state: .saved),
-            LocalModel(id: "llama", name: "Llama 3.2 3B", vendor: "Meta", sizeGB: 2.0, supportsImage: false, state: .saved),
-            LocalModel(id: "smol", name: "SmolVLM 2.2B", vendor: "Hugging Face", sizeGB: 1.5, supportsImage: true, state: .downloading(0.62)),
-            LocalModel(id: "phi", name: "Phi-4 mini", vendor: "Microsoft", sizeGB: 2.4, supportsImage: false, state: .available)
-        ]
+        models = Self.makeModels()
         threads = [
             ChatThread(
                 id: "fridge",
@@ -281,14 +290,16 @@ final class AppModel {
                 isGenerating: false
             )
         ]
+        ModelCatalog.ensureModelsDirectory()
+        refreshCustomModels()
     }
 
     var activeThread: ChatThread? {
         threads.first { $0.id == activeThreadID }
     }
 
-    var activeModel: LocalModel {
-        models.first(where: \.isActive) ?? models[0]
+    var activeModel: LocalModel? {
+        models.first(where: \.isActive)
     }
 
     var usedGB: Double {
@@ -342,7 +353,7 @@ final class AppModel {
     }
 
     func startNewChat() {
-        downloadTask?.cancel()
+        cancelAllDownloads()
         withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
             activeThreadID = nil
             draft = ""
@@ -430,6 +441,7 @@ final class AppModel {
         guard canSend else { return }
         let photos = selectedPhotoIDs
         let prompt = text.isEmpty ? "この写真について教えて" : text
+        let model = activeModel
 
         if activeThreadID == nil {
             let thread = ChatThread(
@@ -437,10 +449,10 @@ final class AppModel {
                 title: String(prompt.prefix(18)),
                 section: "今日",
                 messages: [],
-                tokensPerSecond: 18.4,
-                memoryGB: 3.1,
-                cpuPercent: 72,
-                timeToFirstToken: 0.8,
+                tokensPerSecond: 0,
+                memoryGB: model?.sizeGB ?? 0,
+                cpuPercent: 0,
+                timeToFirstToken: 0,
                 isGenerating: false
             )
             threads.insert(thread, at: 0)
@@ -448,75 +460,73 @@ final class AppModel {
         }
 
         guard let index = threads.firstIndex(where: { $0.id == activeThreadID }) else { return }
+        Task { await LlamaEngine.shared.cancel() }
         finishStreaming(at: index)
         threads[index].messages.append(
             ChatMessage(role: .user, text: prompt, photoIDs: photos)
         )
-        let reply = cannedReply(for: prompt, hasPhotos: !photos.isEmpty)
         threads[index].messages.append(
             ChatMessage(role: .assistant, text: "", isStreaming: true)
         )
         threads[index].isGenerating = true
         let threadID = threads[index].id
+        let assistantIndex = threads[index].messages.count - 1
+        let history = Array(threads[index].messages.dropLast())
         draft = ""
         selectedPhotoIDs = []
         withAnimation(.spring(response: 0.34, dampingFraction: 0.9)) {
             attachmentsOpen = false
         }
 
-        Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            guard let current = threads.firstIndex(where: { $0.id == threadID }) else { return }
-            guard threads[current].isGenerating,
-                  let last = threads[current].messages.indices.last,
-                  threads[current].messages[last].isStreaming else { return }
-            threads[current].messages[last].text = reply
-            try? await Task.sleep(for: .milliseconds(500))
-            guard let done = threads.firstIndex(where: { $0.id == threadID }) else { return }
-            guard threads[done].isGenerating else { return }
-            if let last = threads[done].messages.indices.last, threads[done].messages[last].isStreaming {
-                threads[done].messages[last].isStreaming = false
-                threads[done].messages[last].showsActions = true
-            }
-            threads[done].isGenerating = false
+        guard let model, engineReadyModelID == model.id, engineState == .ready else {
+            setAssistantText(threadID: threadID, messageIndex: assistantIndex, text: generationGuidance())
+            completeAssistant(threadID: threadID, messageIndex: assistantIndex)
+            return
         }
+        runGeneration(threadID: threadID, history: history, assistantIndex: assistantIndex, memoryGB: model.sizeGB)
     }
 
     func stopGenerating() {
         guard let index = threads.firstIndex(where: { $0.id == activeThreadID }) else { return }
+        Task { await LlamaEngine.shared.cancel() }
         threads[index].isGenerating = false
         if let last = threads[index].messages.indices.last, threads[index].messages[last].isStreaming {
             threads[index].messages[last].isStreaming = false
             threads[index].messages[last].showsActions = true
             if threads[index].messages[last].text.isEmpty {
                 threads[index].messages[last].text = "生成を停止しました。続きが必要なら、もう一度聞いてください。"
-            } else if threads[index].id == "fridge" {
-                threads[index].messages[last].text = "2人分の手順です。まず、ほうれん草を3cm幅に切ります。卵2個を溶き、塩をひとつまみ。中火でベーコンを炒め、玉ねぎ、ほうれん草の順に加えて卵を流し入れます。"
             }
         }
     }
 
     func regenerate() {
         guard let index = threads.firstIndex(where: { $0.id == activeThreadID }) else { return }
-        guard let messageIndex = threads[index].messages.lastIndex(where: { $0.role == .assistant && $0.showsActions }) else { return }
-        let original = threads[index].messages[messageIndex].text
-        threads[index].messages[messageIndex].isStreaming = true
-        threads[index].messages[messageIndex].showsActions = false
+        guard let messageIndex = threads[index].messages.lastIndex(where: { $0.role == .assistant && $0.showsActions }),
+              messageIndex == threads[index].messages.count - 1 else { return }
+        Task { await LlamaEngine.shared.cancel() }
+        threads[index].messages.remove(at: messageIndex)
+        threads[index].messages.append(
+            ChatMessage(role: .assistant, text: "", isStreaming: true)
+        )
         threads[index].isGenerating = true
         let threadID = threads[index].id
-        Task {
-            try? await Task.sleep(for: .milliseconds(800))
-            guard let current = threads.firstIndex(where: { $0.id == threadID }) else { return }
-            guard threads[current].messages.indices.contains(messageIndex) else { return }
-            threads[current].messages[messageIndex].text = original
-            threads[current].messages[messageIndex].isStreaming = false
-            threads[current].messages[messageIndex].showsActions = true
-            threads[current].isGenerating = false
+        let assistantIndex = threads[index].messages.count - 1
+        let history = Array(threads[index].messages.dropLast())
+        let model = activeModel
+        guard let model, engineReadyModelID == model.id, engineState == .ready else {
+            setAssistantText(threadID: threadID, messageIndex: assistantIndex, text: generationGuidance())
+            completeAssistant(threadID: threadID, messageIndex: assistantIndex)
+            return
         }
+        runGeneration(threadID: threadID, history: history, assistantIndex: assistantIndex, memoryGB: model.sizeGB)
     }
 
     func activateModel(_ id: String) {
-        guard let target = models.first(where: { $0.id == id }), target.isOnDevice else { return }
+        guard let targetIndex = models.firstIndex(where: { $0.id == id }),
+              models[targetIndex].isOnDevice,
+              let fileName = models[targetIndex].fileName else { return }
+        if models[targetIndex].isActive, engineReadyModelID == id, engineState == .ready { return }
+
         for index in models.indices {
             if models[index].isActive {
                 models[index].state = .saved
@@ -525,33 +535,41 @@ final class AppModel {
                 models[index].state = .active
             }
         }
+        engineReadyModelID = nil
+        engineError = nil
+        engineState = .loading
+
+        let fileURL = Self.modelFileURL(fileName)
+        Task {
+            do {
+                try await LlamaEngine.shared.load(modelURL: fileURL, modelID: id)
+                engineReadyModelID = id
+                engineState = .ready
+                engineError = nil
+            } catch {
+                for index in models.indices where models[index].isActive || models[index].id == id {
+                    if models[index].downloadProgress == nil {
+                        models[index].state = .saved
+                    }
+                }
+                engineReadyModelID = nil
+                engineState = .failed
+                engineError = error.localizedDescription
+            }
+        }
     }
 
     func obtainModel(_ id: String) {
         guard let index = models.firstIndex(where: { $0.id == id }) else { return }
         switch models[index].state {
+        case .downloading:
+            cancelDownload(modelID: id)
         case .available:
-            models[index].state = .downloading(0.08)
-        case .downloading(let value):
-            models[index].state = .downloading(value)
+            guard models[index].downloadURL != nil, models[index].fileName != nil else { return }
+            models[index].state = .downloading(0)
+            startDownload(modelID: id)
         default:
             return
-        }
-        let modelID = id
-        downloadTask?.cancel()
-        downloadTask = Task {
-            while true {
-                try? await Task.sleep(for: .milliseconds(160))
-                if Task.isCancelled { return }
-                guard let current = models.firstIndex(where: { $0.id == modelID }) else { return }
-                guard let progress = models[current].downloadProgress else { return }
-                let next = min(1, progress + 0.06)
-                if next >= 1 {
-                    models[current].state = .saved
-                    return
-                }
-                models[current].state = .downloading(next)
-            }
         }
     }
 
@@ -564,6 +582,207 @@ final class AppModel {
         }
     }
 
+    private static func makeModels() -> [LocalModel] {
+        ModelCatalog.definitions.map { definition in
+            let fileURL = ModelCatalog.fileURL(for: definition.fileName)
+            let exists = FileManager.default.fileExists(atPath: fileURL.path)
+            return LocalModel(
+                id: definition.id,
+                name: definition.name,
+                vendor: definition.vendor,
+                sizeGB: definition.sizeGB,
+                supportsImage: definition.supportsImage,
+                fileName: definition.fileName,
+                downloadURL: definition.downloadURL,
+                isCustom: false,
+                state: exists ? .saved : .available
+            )
+        }
+    }
+
+    private func refreshCustomModels() {
+        let catalogFileNames = Set(ModelCatalog.definitions.map(\.fileName))
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: ModelCatalog.modelsDirectory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+        )) ?? []
+
+        for file in files where file.pathExtension.lowercased() == "gguf" {
+            let fileName = file.lastPathComponent
+            guard !catalogFileNames.contains(fileName) else { continue }
+            let id = "custom-\(fileName)"
+            if let index = models.firstIndex(where: { $0.id == id }) {
+                models[index].state = .saved
+            } else {
+                models.append(LocalModel(
+                    id: id,
+                    name: ModelCatalog.displayName(for: fileName),
+                    vendor: "Custom",
+                    sizeGB: ModelCatalog.fileSizeGB(fileName),
+                    supportsImage: false,
+                    fileName: fileName,
+                    downloadURL: nil,
+                    isCustom: true,
+                    state: .saved
+                ))
+            }
+        }
+
+        models.removeAll { model in
+            guard model.isCustom, let fileName = model.fileName else { return false }
+            return !FileManager.default.fileExists(atPath: Self.modelFileURL(fileName).path)
+        }
+    }
+
+    private static func modelFileURL(_ fileName: String) -> URL {
+        ModelCatalog.fileURL(for: fileName)
+    }
+
+    private func startDownload(modelID: String) {
+        guard let index = models.firstIndex(where: { $0.id == modelID }),
+              let url = models[index].downloadURL,
+              let fileName = models[index].fileName else { return }
+        let destination = Self.modelFileURL(fileName)
+        let task = URLSession.shared.downloadTask(with: url) { [weak self] temporaryURL, response, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.downloadTasks[modelID] = nil
+                self.downloadObservations[modelID]?.invalidate()
+                self.downloadObservations[modelID] = nil
+
+                if let error {
+                    self.failDownload(modelID: modelID)
+                    self.engineError = error.localizedDescription
+                    return
+                }
+                guard let temporaryURL,
+                      let http = response as? HTTPURLResponse,
+                      (200...299).contains(http.statusCode) else {
+                    self.failDownload(modelID: modelID)
+                    self.engineError = "モデルのダウンロードに失敗しました。"
+                    return
+                }
+                do {
+                    ModelCatalog.ensureModelsDirectory()
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: temporaryURL, to: destination)
+                    if let current = self.models.firstIndex(where: { $0.id == modelID }) {
+                        self.models[current].state = .saved
+                    }
+                } catch {
+                    self.failDownload(modelID: modelID)
+                    self.engineError = error.localizedDescription
+                }
+            }
+        }
+        downloadTasks[modelID] = task
+        downloadObservations[modelID] = task.progress.observe(\.fractionCompleted) { [weak self] progress, _ in
+            let value = progress.fractionCompleted
+            Task { @MainActor [weak self] in
+                self?.updateDownloadProgress(modelID: modelID, progress: value)
+            }
+        }
+        task.resume()
+    }
+
+    private func updateDownloadProgress(modelID: String, progress: Double) {
+        guard let index = models.firstIndex(where: { $0.id == modelID }) else { return }
+        guard case .downloading = models[index].state else { return }
+        let clamped = min(0.99, max(0.01, progress))
+        models[index].state = .downloading(clamped)
+    }
+
+    private func failDownload(modelID: String) {
+        guard let index = models.firstIndex(where: { $0.id == modelID }) else { return }
+        if models[index].downloadProgress != nil {
+            models[index].state = .available
+        }
+    }
+
+    private func cancelDownload(modelID: String) {
+        downloadTasks[modelID]?.cancel()
+        downloadObservations[modelID]?.invalidate()
+        downloadTasks[modelID] = nil
+        downloadObservations[modelID] = nil
+        if let index = models.firstIndex(where: { $0.id == modelID }), models[index].downloadProgress != nil {
+            models[index].state = .available
+        }
+    }
+
+    private func cancelAllDownloads() {
+        for id in Array(downloadTasks.keys) {
+            cancelDownload(modelID: id)
+        }
+    }
+
+    private func generationGuidance() -> String {
+        switch engineState {
+        case .loading:
+            return "モデルを読み込んでいます。完了後にもう一度送信してください。"
+        case .failed:
+            return "モデルを読み込めませんでした。\(engineError ?? "モデルライブラリで状態を確認してください。")"
+        case .idle, .ready:
+            return "モデルがありません。モデルライブラリからGGUFモデルをダウンロードして有効化してください。"
+        }
+    }
+
+    private func runGeneration(threadID: String, history: [ChatMessage], assistantIndex: Int, memoryGB: Double) {
+        let chatMessages = history.suffix(8).map { message in
+            LlamaChatMessage(
+                role: message.role == .user ? "user" : "assistant",
+                content: String(message.text.prefix(1500))
+            )
+        }
+        Task {
+            do {
+                let stream = await LlamaEngine.shared.generate(messages: chatMessages, maxTokens: 512)
+                for try await event in stream {
+                    guard let current = threads.firstIndex(where: { $0.id == threadID }),
+                          threads[current].isGenerating,
+                          threads[current].messages.indices.contains(assistantIndex),
+                          threads[current].messages[assistantIndex].isStreaming else { return }
+                    switch event {
+                    case .token(let piece):
+                        threads[current].messages[assistantIndex].text += piece
+                    case .finished(let stats):
+                        threads[current].tokensPerSecond = stats.tokensPerSecond
+                        threads[current].timeToFirstToken = stats.timeToFirstToken
+                        threads[current].memoryGB = memoryGB
+                    }
+                }
+                completeAssistant(threadID: threadID, messageIndex: assistantIndex)
+            } catch is CancellationError {
+                completeAssistant(threadID: threadID, messageIndex: assistantIndex)
+            } catch {
+                guard let current = threads.firstIndex(where: { $0.id == threadID }),
+                      threads[current].isGenerating,
+                      threads[current].messages.indices.contains(assistantIndex) else { return }
+                threads[current].messages[assistantIndex].text = "生成に失敗しました: \(error.localizedDescription)"
+                completeAssistant(threadID: threadID, messageIndex: assistantIndex)
+            }
+        }
+    }
+
+    private func setAssistantText(threadID: String, messageIndex: Int, text: String) {
+        guard let index = threads.firstIndex(where: { $0.id == threadID }),
+              threads[index].messages.indices.contains(messageIndex) else { return }
+        threads[index].messages[messageIndex].text = text
+    }
+
+    private func completeAssistant(threadID: String, messageIndex: Int) {
+        guard let index = threads.firstIndex(where: { $0.id == threadID }),
+              threads[index].messages.indices.contains(messageIndex) else { return }
+        threads[index].isGenerating = false
+        threads[index].messages[messageIndex].isStreaming = false
+        threads[index].messages[messageIndex].showsActions = true
+        if threads[index].messages[messageIndex].text.isEmpty {
+            threads[index].messages[messageIndex].text = "生成を停止しました。"
+        }
+    }
+
     private func finishStreaming(at index: Int) {
         threads[index].isGenerating = false
         for messageIndex in threads[index].messages.indices where threads[index].messages[messageIndex].isStreaming {
@@ -573,24 +792,5 @@ final class AppModel {
                 threads[index].messages[messageIndex].text = "生成を停止しました。"
             }
         }
-    }
-
-    private func cannedReply(for prompt: String, hasPhotos: Bool) -> String {
-        if prompt.contains("違い") && hasPhotos {
-            return "どちらもこの端末の中だけで見ています。1枚目は緑がかり、2枚目は青みが強いです。明るさと色味の差が目立ち、被写体の位置はほぼ同じです。"
-        }
-        if prompt.contains("メール") {
-            return "件名：本日の御礼\n\n本日はお時間をいただきありがとうございました。次回までに要点をまとめ、こちらからご連絡します。"
-        }
-        if prompt.contains("コード") {
-            return "この処理は、入力を順に受け取って結果を組み立てています。待ち時間がある箇所は async にして、画面の更新は処理が終わってからに分けると読みやすくなります。"
-        }
-        if prompt.contains("持ち物") || prompt.contains("旅") {
-            return "着替え、充電器、常備薬、身分証、折りたたみ傘。移動が多い日は両手の空くリュックが向いています。"
-        }
-        if prompt.contains("写真") || hasPhotos {
-            return "写真は端末の外に出していません。写っているものの色と形から、内容をこの端末の中だけで説明できます。知りたい点を一言足すと、さらに絞れます。"
-        }
-        return "了解しました。この端末の中だけで考えます。\n\(prompt)"
     }
 }

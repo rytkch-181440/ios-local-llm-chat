@@ -6,8 +6,26 @@
 	objectVersion = 90;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		000000000000000000000151 /* llama.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000150 /* llama.xcframework */; };
+		000000000000000000000152 /* llama.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000150 /* llama.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		000000000000000000000153 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolder = Frameworks;
+			files = (
+				000000000000000000000152 /* llama.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* Workhorse(ワークホース).app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Workhorse(ワークホース).app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000150 /* llama.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = llama.xcframework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -22,6 +40,7 @@
 		000000000000000130000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				000000000000000000000151 /* llama.xcframework in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -31,6 +50,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000010 /* Workhorse(ワークホース) */,
+				000000000000000000000154 /* Frameworks */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +63,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		000000000000000000000154 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000150 /* llama.xcframework */,
+			);
+			path = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -53,6 +81,7 @@
 				000000000000000120000000 /* Sources */,
 				000000000000000130000000 /* Frameworks */,
 				000000000000000140000000 /* Resources */,
+				000000000000000000000153 /* Embed Frameworks */,
 			);
 			buildRules = (
 			);

@@ -4,9 +4,9 @@ struct MonitorSheet: View {
     @Environment(AppModel.self) private var model
     var thread: ChatThread
 
-    private var modelShare: Double { 2.4 / 3.1 }
-    private var cacheShare: Double { 0.5 / 3.1 }
-    private var appShare: Double { 0.2 / 3.1 }
+    private var modelShare: Double { 0.77 }
+    private var cacheShare: Double { 0.16 }
+    private var appShare: Double { 0.07 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +38,7 @@ struct MonitorSheet: View {
             }
             .padding(.horizontal, 20)
 
-            Text("\(model.activeModel.name)・この端末で実行中")
+            Text("\(model.activeModel?.name ?? "モデル")・この端末で実行中")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,9 +74,9 @@ struct MonitorSheet: View {
                 .padding(.horizontal, 20)
 
             VStack(spacing: 10) {
-                legendRow(color: Theme.memoryModel, title: "モデル本体", value: "2.4 GB")
-                legendRow(color: Theme.memoryKV, title: "会話の記憶（KVキャッシュ）", value: "0.5 GB")
-                legendRow(color: Theme.memoryApp, title: "アプリ", value: "0.2 GB")
+                legendRow(color: Theme.memoryModel, title: "モデル本体", value: Theme.gb(thread.memoryGB * modelShare))
+                legendRow(color: Theme.memoryKV, title: "会話の記憶（KVキャッシュ）", value: Theme.gb(thread.memoryGB * cacheShare))
+                legendRow(color: Theme.memoryApp, title: "アプリ", value: Theme.gb(thread.memoryGB * appShare))
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)

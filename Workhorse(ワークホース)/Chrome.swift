@@ -3,6 +3,10 @@ import SwiftUI
 struct TopBar: View {
     @Environment(AppModel.self) private var model
 
+    private var activeModelName: String {
+        model.activeModel?.name ?? "モデルを選択"
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             iconButton("line.3.horizontal", label: "メニュー") {
@@ -16,7 +20,7 @@ struct TopBar: View {
                     Circle()
                         .fill(Theme.liveDot)
                         .frame(width: 8, height: 8)
-                    Text(model.activeModel.name)
+                    Text(activeModelName)
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
@@ -28,7 +32,7 @@ struct TopBar: View {
                 .background(Capsule().fill(Theme.forestChip))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("モデル、\(model.activeModel.name)")
+            .accessibilityLabel("モデル、\(activeModelName)")
             Spacer(minLength: 8)
             iconButton("square.and.pencil", label: "新しいチャット") {
                 model.startNewChat()
@@ -419,7 +423,7 @@ struct AttachmentPanel: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.text)
                 Spacer()
-                Text(model.activeModel.supportsImage ? "このモデルは画像対応" : "このモデルはテキストのみ")
+                Text(model.activeModel?.supportsImage == true ? "このモデルは画像対応" : "このモデルはテキストのみ")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.forest)
                     .padding(.horizontal, 10)
