@@ -94,9 +94,19 @@ private struct MessageRow: View {
         }
     }
 
+    private var mascotImage: Image {
+        #if os(iOS)
+        let traits = UITraitCollection(displayScale: 1)
+        if let uiImage = UIImage(named: "workhorse", in: .main, compatibleWith: traits) {
+            return Image(uiImage: uiImage)
+        }
+        #endif
+        return Image("workhorse")
+    }
+
     private var assistantBlock: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image("workhorse")
+            mascotImage
                 .resizable()
                 .scaledToFill()
                 .frame(width: 30, height: 30)
