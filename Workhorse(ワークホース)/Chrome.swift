@@ -58,7 +58,15 @@ struct TopBar: View {
 struct WelcomeHero: View {
     var body: some View {
         VStack(spacing: 14) {
-            MascotView(side: 108, onGreen: true)
+            Image("workhorse_top")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 108, height: 108)
+                .clipShape(RoundedRectangle(cornerRadius: 108 * 0.24, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 108 * 0.24, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.72), lineWidth: 2)
+                }
                 .padding(.top, 6)
             Text("今日は何を手伝う？")
                 .font(.system(size: 28, weight: .bold))
