@@ -58,7 +58,7 @@ struct TopBar: View {
 struct WelcomeHero: View {
     var body: some View {
         VStack(spacing: 14) {
-            Image("workhorse_top")
+            Image("workhorse")
                 .resizable()
                 .scaledToFill()
                 .frame(width: 108, height: 108)

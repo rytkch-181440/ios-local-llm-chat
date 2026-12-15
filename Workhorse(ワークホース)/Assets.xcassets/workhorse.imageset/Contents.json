@@ -1,11 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "workhorse_top.jpeg",
+      "filename" : "workhorse_1x.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
+      "filename" : "workhorse_2x.png",
       "idiom" : "universal",
       "scale" : "2x"
     },

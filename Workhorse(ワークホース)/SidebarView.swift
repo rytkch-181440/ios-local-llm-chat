@@ -7,7 +7,15 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    MascotView(side: 36, onGreen: true)
+                    Image("workhorse")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 36, height: 36)
+                        .clipShape(RoundedRectangle(cornerRadius: 36 * 0.24, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 36 * 0.24, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.72), lineWidth: 1)
+                        }
                     Text("Workhorse")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(.white)

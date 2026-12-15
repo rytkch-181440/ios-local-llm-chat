@@ -96,7 +96,12 @@ private struct MessageRow: View {
 
     private var assistantBlock: some View {
         HStack(alignment: .top, spacing: 8) {
-            MascotAvatar(side: 30)
+            Image("workhorse")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 30, height: 30)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(Theme.mint, lineWidth: 1))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
