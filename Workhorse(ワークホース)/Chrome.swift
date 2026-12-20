@@ -1,4 +1,9 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 struct TopBar: View {
     @Environment(AppModel.self) private var model
@@ -526,5 +531,15 @@ struct AttachmentPanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(order == nil ? "写真" : "写真、\(order!)番目")
+    }
+}
+
+extension View {
+    func hideKeyboard() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #elseif os(macOS)
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
     }
 }

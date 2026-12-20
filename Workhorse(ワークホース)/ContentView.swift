@@ -1,7 +1,15 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    #if os(iOS)
+    @State private var keyboardVisible = false
+    #else
+    private let keyboardVisible = false
+    #endif
 
     var body: some View {
         GeometryReader { proxy in
@@ -23,6 +31,14 @@ struct ContentView: View {
         .onChange(of: model.modelLibraryOpen) { _, open in
             BarStyle.apply(lightContent: !open)
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
+        }
+        #endif
     }
 
     private var phone: some View {
@@ -89,15 +105,22 @@ struct ContentView: View {
                 } else if model.attachmentsOpen {
                     AttachmentHero()
                         .contentShape(Rectangle())
-                        .onTapGesture { model.dismissAttachments() }
-                } else {
+                        .onTapGesture {
+                            model.dismissAttachments()
+                            hideKeyboard()
+                        }
+                } else if !keyboardVisible {
                     SuggestionList()
+                } else {
+                    Color.clear
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             ComposerBar(showsStatus: model.activeThread == nil && !model.attachmentsOpen)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { hideKeyboard() }
     }
 }
 
