@@ -19,40 +19,22 @@ enum ModelCatalog {
 
     static let definitions: [ModelDefinition] = [
         ModelDefinition(
-            id: "qwen25-05b",
-            name: "Qwen2.5 0.5B Instruct",
-            vendor: "Alibaba",
-            sizeGB: 0.49,
+            id: "gemma4-e2b-it",
+            name: "Gemma 4 E2B IT",
+            vendor: "Google",
+            sizeGB: 2.84,
             supportsImage: false,
-            fileName: "qwen2.5-0.5b-instruct-q4_k_m.gguf",
-            downloadURL: URL(string: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf")
+            fileName: "gemma-4-E2B-it-Q4_0.gguf",
+            downloadURL: URL(string: "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_0.gguf")
         ),
         ModelDefinition(
-            id: "qwen25-15b",
-            name: "Qwen2.5 1.5B Instruct",
-            vendor: "Alibaba",
-            sizeGB: 1.12,
+            id: "qwen35-08b",
+            name: "Qwen3.5 0.8B",
+            vendor: "Qwen",
+            sizeGB: 0.56,
             supportsImage: false,
-            fileName: "qwen2.5-1.5b-instruct-q4_k_m.gguf",
-            downloadURL: URL(string: "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf")
-        ),
-        ModelDefinition(
-            id: "tinyllama",
-            name: "TinyLlama 1.1B Chat",
-            vendor: "TinyLlama",
-            sizeGB: 0.64,
-            supportsImage: false,
-            fileName: "tinyllama-1.1b-chat-v1.0.Q4_0.gguf",
-            downloadURL: URL(string: "https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_0.gguf")
-        ),
-        ModelDefinition(
-            id: "llama32-1b",
-            name: "Llama 3.2 1B Instruct",
-            vendor: "Meta",
-            sizeGB: 0.81,
-            supportsImage: false,
-            fileName: "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-            downloadURL: URL(string: "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf")
+            fileName: "Qwen3.5-0.8B-Q4_0.gguf",
+            downloadURL: URL(string: "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf")
         )
     ]
 
