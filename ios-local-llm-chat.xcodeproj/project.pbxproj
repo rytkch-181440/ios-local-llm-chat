@@ -24,14 +24,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		000000000000000000000120 /* Workhorse(ワークホース).app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Workhorse(ワークホース).app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000120 /* Workhorse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Workhorse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000150 /* llama.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = llama.xcframework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		000000000000000000000010 /* Workhorse(ワークホース) */ = {
+		000000000000000000000010 /* Workhorse */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Workhorse(ワークホース)";
+			path = Workhorse;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -49,7 +49,7 @@
 		000000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000010 /* Workhorse(ワークホース) */,
+				000000000000000000000010 /* Workhorse */,
 				000000000000000000000154 /* Frameworks */,
 				000000000000000000000020 /* Products */,
 			);
@@ -58,7 +58,7 @@
 		000000000000000000000020 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000120 /* Workhorse(ワークホース).app */,
+				000000000000000000000120 /* Workhorse.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,9 +74,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		000000000000000100000000 /* Workhorse(ワークホース) */ = {
+		000000000000000100000000 /* Workhorse */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000110000000 /* Build configuration list for PBXNativeTarget "Workhorse(ワークホース)" */;
+			buildConfigurationList = 000000000000000110000000 /* Build configuration list for PBXNativeTarget "Workhorse" */;
 			buildPhases = (
 				000000000000000120000000 /* Sources */,
 				000000000000000130000000 /* Frameworks */,
@@ -86,11 +86,11 @@
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
-				000000000000000000000010 /* Workhorse(ワークホース) */,
+				000000000000000000000010 /* Workhorse */,
 			);
-			name = "Workhorse(ワークホース)";
-			productName = MyApp;
-			productReference = 000000000000000000000120 /* Workhorse(ワークホース).app */;
+			name = Workhorse;
+			productName = Workhorse;
+			productReference = 000000000000000000000120 /* Workhorse.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -122,7 +122,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				000000000000000100000000 /* Workhorse(ワークホース) */,
+				000000000000000100000000 /* Workhorse */,
 			);
 		};
 /* End PBXProject section */
@@ -276,7 +276,7 @@
 			};
 			name = Release;
 		};
-		000000000000000111000000 /* Debug configuration for PBXNativeTarget "Workhorse(ワークホース)" */ = {
+		000000000000000111000000 /* Debug configuration for PBXNativeTarget "Workhorse" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -316,7 +316,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000112000000 /* Release configuration for PBXNativeTarget "Workhorse(ワークホース)" */ = {
+		000000000000000112000000 /* Release configuration for PBXNativeTarget "Workhorse" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -367,11 +367,11 @@
 			);
 			defaultConfigurationName = Release;
 		};
-		000000000000000110000000 /* Build configuration list for PBXNativeTarget "Workhorse(ワークホース)" */ = {
+		000000000000000110000000 /* Build configuration list for PBXNativeTarget "Workhorse" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				000000000000000111000000 /* Debug configuration for PBXNativeTarget "Workhorse(ワークホース)" */,
-				000000000000000112000000 /* Release configuration for PBXNativeTarget "Workhorse(ワークホース)" */,
+				000000000000000111000000 /* Debug configuration for PBXNativeTarget "Workhorse" */,
+				000000000000000112000000 /* Release configuration for PBXNativeTarget "Workhorse" */,
 			);
 			defaultConfigurationName = Release;
 		};

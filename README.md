@@ -1,4 +1,4 @@
-# Workhorse（ワークホース）
+# Workhorse
 
 **iOS デバイス上で SLM（Small Language Model）をオンデバイス実行し、完全オフライン環境でも利用できるローカル生成AIチャットアプリ**
 
@@ -78,7 +78,7 @@ ChatGPT や Claude のような汎用チャット体験を、クラウドに依�
 ios-local-llm-chat/
 ├── Frameworks/
 │   └── llama.xcframework/                  # llama.cpp (GGML / Metal / CPU) バイナリフレームワーク
-├── Workhorse(ワークホース)/
+├── Workhorse/
 │   ├── App/
 │   │   ├── MyApp.swift                     # エントリポイント・アプリ終了時のエンジン解放処理
 │   │   ├── ContentView.swift               # ルート画面レイアウト・サイドバー／シート遷移制御
@@ -124,7 +124,7 @@ ios-local-llm-chat/
    cd ios-local-llm-chat
    ```
 2. `ios-local-llm-chat.xcodeproj` を Xcode で開きます。
-3. ターゲット `Workhorse(ワークホース)` の **Signing & Capabilities** で、自身の Development Team と Bundle Identifier を設定します。
+3. ターゲット `Workhorse` の **Signing & Capabilities** で、自身の Development Team と Bundle Identifier を設定します。
 4. 接続した iOS 実機（または Simulator）を選択し、ビルド＆実行します。
 
 ### モデルの導入とチャット開始
