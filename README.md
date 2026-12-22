@@ -77,24 +77,35 @@ ChatGPT や Claude のような汎用チャット体験を、クラウドに依�
 ```text
 ios-local-llm-chat/
 ├── Frameworks/
-│   └── llama.xcframework/          # llama.cpp (GGML / Metal / CPU) バイナリフレームワーク
+│   └── llama.xcframework/                  # llama.cpp (GGML / Metal / CPU) バイナリフレームワーク
 ├── Workhorse(ワークホース)/
-│   ├── MyApp.swift                 # エントリポイント・アプリ終了時のエンジン解放処理
-│   ├── AppModel.swift              # @Observable なアプリ全体の状態管理・ダウンロード・推論連携
-│   ├── LibLlama.swift              # llama.cpp C API ラッパー（コンテキスト・トークナイズ・サンプリング・生成）
-│   ├── LlamaEngine.swift           # actor ベースの非同期推論エンジン（実機用 & Simulator モック）
-│   ├── ModelCatalog.swift          # 標準 GGUF モデル定義・保存先ディレクトリ管理
-│   ├── ContentView.swift           # ルート画面レイアウト・サイドバー／シート遷移制御
-│   ├── ChatView.swift              # チャットログ表示・ストリーミング描画・メッセージアクション
-│   ├── Chrome.swift                # トップバー・ホーム画面・入力コンポーザー・添付パネル・統計カプセル
-│   ├── ModelLibraryView.swift      # モデル一覧・フィルタ・ストレージ表示・ダウンロード進捗 UI
-│   ├── SidebarView.swift           # 会話履歴サイドバー・オフライン切替 UI
-│   ├── MonitorSheet.swift          # 推論モニターシート・スパークライングラフ
-│   ├── MascotView.swift            # マスコットキャラクターのベクター描画コンポーネント
-│   ├── StatusBar.swift             # iOS ステータスバーのライト/ダークスタイル制御
-│   ├── Theme.swift                 # カラーパレット・カードスタイル・共通 UI 定義
-│   └── Assets.xcassets/            # アプリアイコン・マスコット画像アセット
-└── ios-local-llm-chat.xcodeproj/   # Xcode プロジェクト設定
+│   ├── App/
+│   │   ├── MyApp.swift                     # エントリポイント・アプリ終了時のエンジン解放処理
+│   │   ├── ContentView.swift               # ルート画面レイアウト・サイドバー／シート遷移制御
+│   │   └── AppModel.swift                  # @Observable なアプリ全体の状態管理・ダウンロード・推論連携
+│   ├── Core/
+│   │   ├── Engine/
+│   │   │   ├── ModelCatalog.swift          # 標準 GGUF モデル定義・保存先ディレクトリ管理
+│   │   │   └── LlamaCpp/
+│   │   │       ├── LibLlama.swift          # llama.cpp C API ラッパー（コンテキスト・トークナイズ・サンプリング・生成）
+│   │   │       └── LlamaEngine.swift       # actor ベースの非同期推論エンジン（実機用 & Simulator モック）
+│   │   └── DesignSystem/
+│   │       ├── Theme.swift                 # カラーパレット・カードスタイル・共通 UI 定義
+│   │       ├── MascotView.swift            # マスコットキャラクターのベクター描画コンポーネント
+│   │       └── StatusBar.swift             # iOS ステータスバーのライト/ダークスタイル制御
+│   ├── Features/
+│   │   ├── Chat/
+│   │   │   ├── ChatView.swift              # チャットログ表示・ストリーミング描画・メッセージアクション
+│   │   │   └── Chrome.swift                # トップバー・ホーム画面・入力コンポーザー・添付パネル・統計カプセル
+│   │   ├── Sidebar/
+│   │   │   └── SidebarView.swift           # 会話履歴サイドバー・オフライン切替 UI
+│   │   ├── ModelLibrary/
+│   │   │   └── ModelLibraryView.swift      # モデル一覧・フィルタ・ストレージ表示・ダウンロード進捗 UI
+│   │   └── Monitor/
+│   │       └── MonitorSheet.swift          # 推論モニターシート・スパークライングラフ
+│   └── Resources/
+│       └── Assets.xcassets/                # アプリアイコン・マスコット画像アセット
+└── ios-local-llm-chat.xcodeproj/           # Xcode プロジェクト設定
 ```
 
 ---
