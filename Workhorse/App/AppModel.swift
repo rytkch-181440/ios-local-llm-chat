@@ -139,10 +139,12 @@ final class AppModel {
     ]
 
     static let demoPrompt = "この2枚の違いを教えて"
+    private let urlSession: URLSession
     private var downloadTasks: [String: URLSessionDownloadTask] = [:]
     private var downloadObservations: [String: NSKeyValueObservation] = [:]
 
-    init() {
+    init(urlSession: URLSession = .shared) {
+        self.urlSession = urlSession
         models = Self.makeModels()
         threads = [
             ChatThread(
@@ -600,7 +602,7 @@ final class AppModel {
         }
     }
 
-    private func refreshCustomModels() {
+    func refreshCustomModels() {
         let catalogFileNames = Set(ModelCatalog.definitions.map(\.fileName))
         let files = (try? FileManager.default.contentsOfDirectory(
             at: ModelCatalog.modelsDirectory,
@@ -644,7 +646,26 @@ final class AppModel {
               let url = models[index].downloadURL,
               let fileName = models[index].fileName else { return }
         let destination = Self.modelFileURL(fileName)
-        let task = URLSession.shared.downloadTask(with: url) { [weak self] temporaryURL, response, error in
+        let task = urlSession.downloadTask(with: url) { [weak self] temporaryURL, response, error in
+            var moveError: Error?
+            var succeeded = false
+
+            if error == nil,
+               let temporaryURL,
+               let http = response as? HTTPURLResponse,
+               (200...299).contains(http.statusCode) {
+                do {
+                    ModelCatalog.ensureModelsDirectory()
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: temporaryURL, to: destination)
+                    succeeded = true
+                } catch {
+                    moveError = error
+                }
+            }
+
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.downloadTasks[modelID] = nil
@@ -656,25 +677,18 @@ final class AppModel {
                     self.engineError = error.localizedDescription
                     return
                 }
-                guard let temporaryURL,
-                      let http = response as? HTTPURLResponse,
-                      (200...299).contains(http.statusCode) else {
+                if let moveError {
+                    self.failDownload(modelID: modelID)
+                    self.engineError = moveError.localizedDescription
+                    return
+                }
+                guard succeeded else {
                     self.failDownload(modelID: modelID)
                     self.engineError = "モデルのダウンロードに失敗しました。"
                     return
                 }
-                do {
-                    ModelCatalog.ensureModelsDirectory()
-                    if FileManager.default.fileExists(atPath: destination.path) {
-                        try FileManager.default.removeItem(at: destination)
-                    }
-                    try FileManager.default.moveItem(at: temporaryURL, to: destination)
-                    if let current = self.models.firstIndex(where: { $0.id == modelID }) {
-                        self.models[current].state = .saved
-                    }
-                } catch {
-                    self.failDownload(modelID: modelID)
-                    self.engineError = error.localizedDescription
+                if let current = self.models.firstIndex(where: { $0.id == modelID }) {
+                    self.models[current].state = .saved
                 }
             }
         }
