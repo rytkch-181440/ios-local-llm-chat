@@ -780,14 +780,21 @@ final class AppModel {
 
     private func runGeneration(threadID: String, history: [ChatMessage], assistantIndex: Int, memoryGB: Double) {
         let chatMessages = history.suffix(8).map { message in
-            LlamaChatMessage(
+            let rawContent: String
+            if message.role == .assistant {
+                let parsed = ThoughtParser.parse(message.text)
+                rawContent = parsed.answer.isEmpty ? message.text : parsed.answer
+            } else {
+                rawContent = message.text
+            }
+            return LlamaChatMessage(
                 role: message.role == .user ? "user" : "assistant",
-                content: String(message.text.prefix(1500))
+                content: String(rawContent.prefix(1500))
             )
         }
         Task {
             do {
-                let stream = await LlamaEngine.shared.generate(messages: chatMessages, maxTokens: 512)
+                let stream = await LlamaEngine.shared.generate(messages: chatMessages, maxTokens: 2048)
                 for try await event in stream {
                     guard let current = threads.firstIndex(where: { $0.id == threadID }),
                           threads[current].isGenerating,

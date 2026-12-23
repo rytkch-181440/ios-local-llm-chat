@@ -70,10 +70,32 @@ struct ViewRenderingTests {
         model.activeThreadID = "fridge"
         render(ContentView().environment(model))
 
-        // Chat with photoIDs bubble
+        // Chat with photoIDs bubble and thinking blocks (streaming & completed & unclosed)
         if let idx = model.threads.firstIndex(where: { $0.id == "fridge" }) {
             model.threads[idx].messages.append(
                 ChatMessage(role: .user, text: "写真付き", photoIDs: [0, 1])
+            )
+            model.threads[idx].messages.append(
+                ChatMessage(
+                    role: .assistant,
+                    text: "<think>材料を確認して手順を組み立てます。</think>\n\nオムレツの作り方を説明します。",
+                    showsActions: true
+                )
+            )
+            model.threads[idx].messages.append(
+                ChatMessage(
+                    role: .assistant,
+                    text: "<think>思考中でまだ回答が始まっていません...",
+                    isStreaming: true
+                )
+            )
+            model.threads[idx].messages.append(
+                ChatMessage(
+                    role: .assistant,
+                    text: "<think>途中で上限に達した思考",
+                    showsActions: true,
+                    isStreaming: false
+                )
             )
         }
         render(ContentView().environment(model))

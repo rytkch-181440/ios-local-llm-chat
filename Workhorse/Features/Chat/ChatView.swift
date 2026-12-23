@@ -104,8 +104,13 @@ private struct MessageRow: View {
         return Image("workhorse")
     }
 
+    private var parsedContent: ParsedAssistantContent {
+        ThoughtParser.parse(message.text, isStreaming: message.isStreaming)
+    }
+
     private var assistantBlock: some View {
-        HStack(alignment: .top, spacing: 8) {
+        let parsed = parsedContent
+        return HStack(alignment: .top, spacing: 8) {
             mascotImage
                 .resizable()
                 .scaledToFill()
@@ -119,12 +124,24 @@ private struct MessageRow: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.text)
                     if message.isStreaming {
-                        Text("生成中...")
+                        Text(parsed.isThinking ? "思考中..." : "生成中...")
                             .font(.system(size: 14))
                             .foregroundStyle(Theme.secondary)
                     }
                 }
-                streamingText
+                if parsed.hasThought {
+                    ThinkingBlock(
+                        thought: parsed.thought ?? "",
+                        isThinking: parsed.isThinking
+                    )
+                }
+                if !parsed.answer.isEmpty || (message.isStreaming && !parsed.isThinking) {
+                    streamingText(parsed.answer, showCursor: message.isStreaming && !parsed.isThinking)
+                } else if !message.isStreaming && parsed.hasThought {
+                    Text("（思考の途中で生成が終了しました）")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.secondary)
+                }
                 if !message.recipes.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(message.recipes.enumerated()), id: \.element.id) { index, recipe in
@@ -168,12 +185,12 @@ private struct MessageRow: View {
         }
     }
 
-    private var streamingText: some View {
+    private func streamingText(_ text: String, showCursor: Bool) -> some View {
         Group {
-            if message.isStreaming {
-                (Text(message.text) + Text("▋").foregroundStyle(Theme.forest))
+            if showCursor {
+                (Text(text) + Text("▋").foregroundStyle(Theme.forest))
             } else {
-                Text(message.text)
+                Text(text)
             }
         }
         .font(.system(size: 15.5))
@@ -183,7 +200,9 @@ private struct MessageRow: View {
     }
 
     private var copyText: String {
-        var lines = [message.text]
+        let parsed = parsedContent
+        let base = parsed.answer.isEmpty ? message.text : parsed.answer
+        var lines = [base]
         for (index, recipe) in message.recipes.enumerated() {
             lines.append("\(index + 1). \(recipe.name) \(recipe.minutes)")
         }
@@ -199,5 +218,86 @@ private struct MessageRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+private struct ThinkingBlock: View {
+    var thought: String
+    var isThinking: Bool
+    @State private var manualExpanded: Bool?
+
+    private var isExpanded: Bool {
+        if let manualExpanded { return manualExpanded }
+        return isThinking
+    }
+
+    private var maxContentHeight: CGFloat {
+        isThinking ? 88 : 150
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    manualExpanded = !isExpanded
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isThinking ? Theme.forest : Theme.secondary)
+                    Text(isThinking ? "思考中..." : "思考プロセス")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(isThinking ? Theme.forest : Theme.secondary)
+                    Spacer(minLength: 4)
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.secondary.opacity(0.8))
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isExpanded ? "思考プロセスを隠す" : "思考プロセスを表示")
+
+            if isExpanded && !thought.isEmpty {
+                Rectangle()
+                    .fill(Theme.hairline)
+                    .frame(height: 1)
+                    .padding(.horizontal, 10)
+
+                ScrollView {
+                    HStack(alignment: .top, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(Theme.forest.opacity(0.28))
+                            .frame(width: 2)
+                        Text(thought)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.secondary)
+                            .lineSpacing(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                }
+                .frame(maxHeight: maxContentHeight)
+            }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.black.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Theme.hairline, lineWidth: 1)
+        )
+        .onChange(of: isThinking) { wasThinking, nowThinking in
+            if wasThinking && !nowThinking && manualExpanded == nil {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    manualExpanded = false
+                }
+            }
+        }
     }
 }
