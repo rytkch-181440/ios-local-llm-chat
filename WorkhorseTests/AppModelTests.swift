@@ -322,6 +322,61 @@ struct AppModelTests {
         #expect(!model.models.contains { $0.id == customID })
     }
 
+    @Test("deleteModel removes files, resets catalog state, removes custom models, and unloads active model")
+    func deleteModelLifecycle() async throws {
+        ModelCatalog.ensureModelsDirectory()
+        let savedFile = "delete-saved-\(UUID().uuidString).gguf"
+        let activeFile = "delete-active-\(UUID().uuidString).gguf"
+        let customFile = "delete-custom-\(UUID().uuidString).gguf"
+        let savedURL = ModelCatalog.fileURL(for: savedFile)
+        let activeURL = ModelCatalog.fileURL(for: activeFile)
+        let customURL = ModelCatalog.fileURL(for: customFile)
+
+        try Data(repeating: 0x11, count: 128).write(to: savedURL)
+        try Data(repeating: 0x22, count: 128).write(to: activeURL)
+        try Data(repeating: 0x33, count: 128).write(to: customURL)
+        defer {
+            try? FileManager.default.removeItem(at: savedURL)
+            try? FileManager.default.removeItem(at: activeURL)
+            try? FileManager.default.removeItem(at: customURL)
+        }
+
+        let model = AppModel(urlSession: makeStubSession())
+        model.models = [
+            LocalModel(id: "cat-saved", name: "CatSaved", vendor: "V", sizeGB: 1.0, supportsImage: false, fileName: savedFile, downloadURL: URL(string: "https://example.com/a.gguf"), isCustom: false, state: .saved),
+            LocalModel(id: "cat-active", name: "CatActive", vendor: "V", sizeGB: 1.0, supportsImage: false, fileName: activeFile, downloadURL: URL(string: "https://example.com/b.gguf"), isCustom: false, state: .active),
+            LocalModel(id: "custom-1", name: "Custom", vendor: "Custom", sizeGB: 0.5, supportsImage: false, fileName: customFile, downloadURL: nil, isCustom: true, state: .saved),
+            LocalModel(id: "cat-avail", name: "CatAvail", vendor: "V", sizeGB: 1.0, supportsImage: false, fileName: savedFile, downloadURL: URL(string: "https://example.com/c.gguf"), isCustom: false, state: .available)
+        ]
+        model.engineState = .ready
+        model.engineReadyModelID = "cat-active"
+        model.activeThreadID = "fridge"
+
+        // Non-existent or non-installed models are no-ops
+        model.deleteModel("unknown")
+        model.deleteModel("cat-avail")
+        #expect(FileManager.default.fileExists(atPath: savedURL.path))
+
+        // Delete saved catalog model -> file deleted, state becomes .available
+        model.deleteModel("cat-saved")
+        #expect(!FileManager.default.fileExists(atPath: savedURL.path))
+        #expect(model.models.first { $0.id == "cat-saved" }?.state == .available)
+        #expect(model.engineState == .ready)
+
+        // Delete active catalog model -> file deleted, engine reset to .idle, streaming finished
+        model.deleteModel("cat-active")
+        #expect(!FileManager.default.fileExists(atPath: activeURL.path))
+        #expect(model.models.first { $0.id == "cat-active" }?.state == .available)
+        #expect(model.engineState == .idle)
+        #expect(model.engineReadyModelID == nil)
+        #expect(model.activeThread?.isGenerating == false)
+
+        // Delete custom model -> file deleted, entry removed from models
+        model.deleteModel("custom-1")
+        #expect(!FileManager.default.fileExists(atPath: customURL.path))
+        #expect(!model.models.contains { $0.id == "custom-1" })
+    }
+
     @Test("obtainModel downloads, handles errors, and cancels cleanly with stubbed URLSession")
     func downloadLifecycle() async throws {
         let testFileName = "stub-download-\(UUID().uuidString).gguf"

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ModelLibraryView: View {
     @Environment(AppModel.self) private var model
+    @State private var pendingDeletion: LocalModel?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,6 +46,30 @@ struct ModelLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
+        .alert(
+            pendingDeletion.map { "「\($0.name)」を削除しますか？" } ?? "",
+            isPresented: Binding(
+                get: { pendingDeletion != nil },
+                set: { if !$0 { pendingDeletion = nil } }
+            ),
+            presenting: pendingDeletion
+        ) { target in
+            Button("削除", role: .destructive) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    model.deleteModel(target.id)
+                }
+                pendingDeletion = nil
+            }
+            Button("キャンセル", role: .cancel) {
+                pendingDeletion = nil
+            }
+        } message: { target in
+            if target.isCustom {
+                Text("端末からカスタムモデルファイル（\(Theme.gb(target.sizeGB))）を削除します。この操作は取り消せません。")
+            } else {
+                Text("端末からモデルファイル（\(Theme.gb(target.sizeGB))）を削除します。必要に応じて後から再ダウンロードできます。")
+            }
+        }
     }
 
     private var storageCard: some View {
@@ -128,19 +153,35 @@ struct ModelLibraryView: View {
     private func modelCard(_ items: [LocalModel], installed: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                Button {
-                    if installed {
-                        model.activateModel(item.id)
-                    } else {
-                        model.obtainModel(item.id)
+                HStack(spacing: 8) {
+                    Button {
+                        if installed {
+                            model.activateModel(item.id)
+                        } else {
+                            model.obtainModel(item.id)
+                        }
+                    } label: {
+                        modelRow(item)
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    modelRow(item)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+
+                    if installed {
+                        Button {
+                            pendingDeletion = item
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(Theme.sendRed)
+                                .frame(width: 32, height: 32)
+                                .background(Circle().fill(Theme.sendRed.opacity(0.10)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(item.name)を削除")
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
                 if index < items.count - 1 {
                     Rectangle()
                         .fill(Theme.hairline)

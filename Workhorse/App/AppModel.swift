@@ -575,6 +575,41 @@ final class AppModel {
         }
     }
 
+    func deleteModel(_ id: String) {
+        guard let index = models.firstIndex(where: { $0.id == id }),
+              models[index].isOnDevice,
+              let fileName = models[index].fileName else { return }
+
+        let wasActive = models[index].isActive || engineReadyModelID == id
+        let fileURL = Self.modelFileURL(fileName)
+
+        do {
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.removeItem(at: fileURL)
+            }
+        } catch {
+            engineError = error.localizedDescription
+            return
+        }
+
+        if wasActive {
+            if let activeIdx = threads.firstIndex(where: { $0.id == activeThreadID }),
+               threads[activeIdx].isGenerating {
+                finishStreaming(at: activeIdx)
+            }
+            engineReadyModelID = nil
+            engineState = .idle
+            engineError = nil
+            Task { await LlamaEngine.shared.unload() }
+        }
+
+        if models[index].isCustom {
+            models.remove(at: index)
+        } else {
+            models[index].state = .available
+        }
+    }
+
     private func matches(_ model: LocalModel) -> Bool {
         switch filter {
         case .all: true
