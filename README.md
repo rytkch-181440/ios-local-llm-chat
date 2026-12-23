@@ -27,12 +27,15 @@ ChatGPT や Claude のような汎用チャット体験を、クラウドに依�
 
 ## 標準カタログモデル
 
-`ModelCatalog.swift` に定義されている初期ダウンロード対象モデルは以下の通りです（いずれも 4-bit 量子化 `Q4_0` の GGUF 形式）。
+`ModelCatalog.swift` に定義されている初期ダウンロード対象モデルは以下の通りです（GGUF 形式）。
 
 | モデル名 | 提供元 | ファイル名 | サイズ（目安） |
 | --- | --- | --- | --- |
-| **Gemma 4 E2B IT** | Google | `gemma-4-E2B-it-Q4_0.gguf` | 約 2.84 GB |
-| **Qwen3.5 0.8B** | Qwen | `Qwen3.5-0.8B-Q4_0.gguf` | 約 0.56 GB |
+| **Gemma 4 E2B IT** | Google | `gemma-4-E2B-it-BF16.gguf` | 約 9.31 GB |
+| **Qwen3.5 0.8B** | Qwen | `Qwen3.5-0.8B-BF16.gguf` | 約 1.56 GB |
+| **Granite 4.2 3B** | IBM | `granite-4.2-3b-Q8_0.gguf` | 約 3.89 GB |
+| **DFlash Qwen3.8 Flash Next** | Qwen | `dflash-Qwen3.8-Flash-Next-BF16.gguf` | 約 1.22 GB |
+| **DFlash Qwen3.8 27B** | Qwen | `dflash-Qwen3.8-27B-BF16.gguf` | 約 3.86 GB |
 
 ---
 
